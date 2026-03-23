@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dezway Receipt Generator</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --primary: #020617;
+        --accent: #10b981;
+        --slate-border: #e2e8f0;
+      }
+      body {
+        font-family: "Inter", sans-serif;
+        background-color: #f8fafc;
+        margin: 0;
+        padding: 0;
+        color: #0f172a;
+        -webkit-font-smoothing: antialiased;
+      }
+      .font-mono {
+        font-family: "JetBrains Mono", monospace;
+      }
+
+      /* Receipt Canvas Styling */
+      #receipt-pdf {
+        width: 100%;
+        max-width: 210mm;
+        min-height: 200mm;
+        margin: 20px auto;
+        background: white;
+        padding: 15mm;
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05);
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        transition: all 0.3s ease;
+        border: 1px solid #f1f5f9;
+      }
+
+      @media (min-width: 768px) {
+        #receipt-pdf {
+          margin: 40px auto;
+          padding: 25mm 20mm;
+        }
+      }
+
+      @media print {
+        @page {
+          size: A4;
+          margin: 0;
+        }
+        body {
+          background: white;
+          padding: 0;
+          -webkit-print-color-adjust: exact;
+        }
+        .no-print {
+          display: none !important;
+        }
+        #receipt-pdf {
+          width: 100%;
+          max-width: none;
+          margin: 0;
+          box-shadow: none;
+          padding: 15mm 20mm;
+          display: block;
+          border: none;
+        }
+      }
+
+      .heading-label {
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 0.15em;
+        text-transform: uppercase;
+        color: #94a3b8;
+      }
+
+      .receipt-stamp {
+        border: 3px solid #10b981;
+        color: #10b981;
+        padding: 4px 12px;
+        border-radius: 8px;
+        transform: rotate(-12deg);
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 2px;
+        font-size: 14px;
+        opacity: 0.8;
+      }
+
+      .custom-scrollbar::-webkit-scrollbar {
+        width: 4px;
+      }
+      .custom-scrollbar::-webkit-scrollbar-thumb {
+        background: #e2e8f0;
+        border-radius: 10px;
+      }
+    </style>
+  </head>
+  <body class="p-4 md:p-8">
+    <!-- Editor UI -->
+    <div
+      class="max-w-4xl mx-auto mb-12 bg-white p-6 md:p-8 rounded-3xl shadow-xl border border-slate-200 no-print"
+    >
+      <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4 mb-8 border-b border-slate-100 pb-6">
+        <div class="bg-emerald-500 p-3 rounded-xl text-white">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M15 2H9a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1Z"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>
+        </div>
+        <div>
+          <h2 class="text-xl md:text-2xl font-black text-slate-950">Receipt System</h2>
+          <p class="text-slate-400 font-medium text-xs">Official Payment Documentation</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div>
+          <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Receipt #</label>
+          <input type="text" id="recNo" class="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:border-emerald-500 outline-none transition-all font-semibold" placeholder="REC-001">
+        </div>
+        <div>
+          <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Payment Date</label>
+          <input type="date" id="recDate" class="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:border-emerald-500 outline-none transition-all font-semibold">
+        </div>
+        <div>
+          <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Payment Method</label>
+          <select id="payMethod" class="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:border-emerald-500 outline-none transition-all font-semibold bg-white">
+            <option value="Bank Transfer">Bank Transfer</option>
+            <option value="Credit Card">Credit Card</option>
+            <option value="Cash">Cash</option>
+            <option value="UPI">UPI</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+        <div>
+          <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Received From</label>
+          <input type="text" id="recFrom" class="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:border-emerald-500 outline-none transition-all font-semibold" placeholder="Client or Company Name">
+        </div>
+        <div>
+          <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Payment For</label>
+          <input type="text" id="recReason" class="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:border-emerald-500 outline-none transition-all font-semibold" placeholder="e.g. Website Design - Milestone 1">
+        </div>
+      </div>
+
+      <div class="mb-10">
+        <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Transaction Amount (₹)</label>
+        <div class="relative">
+            <span class="absolute left-4 top-1/2 -translate-y-1/2 font-black text-slate-400">₹</span>
+            <input type="number" id="recAmount" class="w-full pl-8 pr-4 py-4 border border-slate-200 rounded-xl focus:border-emerald-500 outline-none transition-all text-2xl font-black text-slate-900" placeholder="0.00">
+        </div>
+      </div>
+
+      <button
+        onclick="window.print()"
+        class="w-full bg-slate-950 hover:bg-black text-white font-black py-4 rounded-2xl shadow-lg transition-all flex items-center justify-center gap-3"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Generate & Print Receipt
+      </button>
+    </div>
+
+    <!-- PREVIEW DOCUMENT -->
+    <div id="receipt-pdf">
+      <!-- Header with Logo -->
+      <div class="flex justify-between items-start mb-12">
+        <div class="flex flex-col">
+          <div id="pdfLogoContainer" class="mb-4">
+            <img
+              src="logo.png"
+              alt="Dezway Logo"
+              class="h-16 w-auto object-contain"
+              onerror="
+                this.style.display = 'none';
+                document.getElementById('fallbackBranding').classList.remove('hidden');
+              "
+            />
+            <div
+              id="fallbackBranding"
+              class="hidden font-black text-3xl text-slate-950 tracking-tighter uppercase"
+            >
+              DEZWAY
+            </div>
+          </div>
+          <p class="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em]">Creative Agency</p>
+        </div>
+        
+        <div class="text-right">
+            <div class="inline-block bg-slate-950 text-white px-4 py-1.5 rounded-md font-black text-[9px] tracking-[0.2em] uppercase mb-4">
+                Official Receipt
+            </div>
+            <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Date</p>
+            <p id="dispDate" class="text-sm font-black text-slate-900">March 11, 2024</p>
+        </div>
+      </div>
+
+      <!-- Main Receipt Body -->
+      <div class="border-y-2 border-slate-950 py-10 relative overflow-hidden">
+        <!-- Subtle Pattern -->
+        <div class="absolute inset-0 opacity-[0.02] pointer-events-none select-none flex flex-wrap gap-4 rotate-12">
+            <span class="text-4xl font-black">DEZWAY</span><span class="text-4xl font-black">DEZWAY</span><span class="text-4xl font-black">DEZWAY</span>
+        </div>
+
+        <div class="relative z-10 space-y-8">
+            <div class="grid grid-cols-3 gap-4 items-baseline">
+                <span class="heading-label">Receipt Number</span>
+                <span id="dispNo" class="col-span-2 text-lg font-mono font-bold border-b border-dashed border-slate-200 pb-1">#REC-2024-001</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-4 items-baseline">
+                <span class="heading-label">Received From</span>
+                <span id="dispFrom" class="col-span-2 text-lg font-black text-slate-900 border-b border-dashed border-slate-200 pb-1">Valued Customer</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-4 items-baseline">
+                <span class="heading-label">For Payment Of</span>
+                <span id="dispReason" class="col-span-2 text-sm font-semibold text-slate-600 border-b border-dashed border-slate-200 pb-1 italic">Consultancy Services & Digital Assets</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-4 items-center pt-4">
+                <span class="heading-label">Amount Received</span>
+                <div class="col-span-2 flex items-center gap-4">
+                    <div class="bg-slate-50 border-2 border-slate-950 px-6 py-4 rounded-xl flex items-center">
+                        <span class="text-xl font-black mr-2">₹</span>
+                        <span id="dispAmount" class="text-3xl font-black font-mono tracking-tighter">0.00</span>
+                    </div>
+                    <div class="receipt-stamp">Paid</div>
+                </div>
+            </div>
+        </div>
+      </div>
+
+      <!-- Footer Grid -->
+      <div class="mt-12 grid grid-cols-2 gap-12">
+        <div>
+            <span class="heading-label block mb-3">Payment Mode</span>
+            <div class="flex items-center gap-2">
+                <div class="w-2.5 h-2.5 rounded-full bg-emerald-500"></div>
+                <span id="dispMethod" class="text-sm font-black text-slate-800">Bank Transfer</span>
+            </div>
+            <p class="text-[10px] text-slate-400 mt-2 font-medium">This is a verified acknowledgement of funds received.</p>
+        </div>
+        <div class="flex flex-col items-end">
+            <span class="heading-label block mb-6">Authorized Signatory</span>
+            <div class="w-48 border-b border-slate-950"></div>
+            <p class="text-[10px] font-black mt-2 text-slate-950 uppercase tracking-widest">Dezway Creative Co.</p>
+        </div>
+      </div>
+
+      <!-- Company Details -->
+      <div class="mt-auto pt-10 border-t border-slate-100 flex justify-between items-center">
+        <div>
+            <p class="text-[9px] font-black text-slate-900 uppercase tracking-widest mb-1">Dezway Creative Agency</p>
+            <p class="text-[9px] font-medium text-slate-400 tracking-wide">Quality | Innovation | Strategy</p>
+        </div>
+        <div class="text-right">
+            <p class="text-[9px] font-bold text-slate-500 italic">Thank you for your business!</p>
+            <p class="text-[9px] font-medium text-slate-400 mt-0.5">www.dezway.com</p>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const today = new Date().toISOString().split("T")[0];
+      document.getElementById("recDate").value = today;
+
+      function updateReceipt() {
+        const no = document.getElementById("recNo").value || "REC-2024-001";
+        const from = document.getElementById("recFrom").value || "Valued Customer";
+        const reason = document.getElementById("recReason").value || "Payment for Services Rendered";
+        const amount = document.getElementById("recAmount").value || "0.00";
+        const method = document.getElementById("payMethod").value;
+        const dateRaw = document.getElementById("recDate").value;
+
+        document.getElementById("dispNo").innerText = `#${no}`;
+        document.getElementById("dispFrom").innerText = from;
+        document.getElementById("dispReason").innerText = reason;
+        document.getElementById("dispMethod").innerText = method;
+        
+        const numericAmount = parseFloat(amount);
+        document.getElementById("dispAmount").innerText = numericAmount.toLocaleString('en-IN', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+
+        if (dateRaw) {
+            const dateObj = new Date(dateRaw);
+            const options = { year: "numeric", month: "long", day: "numeric" };
+            document.getElementById("dispDate").innerText = dateObj.toLocaleDateString("en-US", options);
+        }
+      }
+
+      const inputs = ["recNo", "recFrom", "recReason", "recAmount", "payMethod", "recDate"];
+      inputs.forEach(id => {
+        document.getElementById(id).addEventListener("input", updateReceipt);
+      });
+
+      updateReceipt();
+    </script>
+  </body>
+</html>
